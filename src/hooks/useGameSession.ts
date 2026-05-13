@@ -66,27 +66,39 @@ interface UseGameSessionReturn {
 let msgId = 0;
 
 export function useGameSession(): UseGameSessionReturn {
-  const saved = loadSession();
-  if (saved) {
-    msgId = saved.msgIdCounter;
-  }
-
-  const [messages, setMessages] = useState<ChatMessage[]>(saved?.messages || []);
-  const [currentPackage, setCurrentPackage] = useState<AlbaGoGamePackage | null>(saved?.currentPackage || null);
-  const [checklist, setChecklist] = useState<Checklist>(
-    saved?.currentPackage ? validatePackage(saved.currentPackage).checklist : []
-  );
+  // Always start empty for SSR — load from localStorage after hydration
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [currentPackage, setCurrentPackage] = useState<AlbaGoGamePackage | null>(null);
+  const [checklist, setChecklist] = useState<Checklist>([]);
+  const [hydrated, setHydrated] = useState(false);
   const [simState, setSimState] = useState<SimState>(createSimState());
   const [testActive, setTestActive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const pkgRef = useRef<AlbaGoGamePackage | null>(saved?.currentPackage || null);
+  const pkgRef = useRef<AlbaGoGamePackage | null>(null);
   const simStateRef = useRef<SimState>(simState);
 
-  // Auto-save to localStorage on changes
+  // Hydrate from localStorage after mount (client-only, avoids SSR mismatch)
   useEffect(() => {
-    saveSession(messages, currentPackage, msgId);
-  }, [messages, currentPackage]);
+    const saved = loadSession();
+    if (saved) {
+      msgId = saved.msgIdCounter;
+      setMessages(saved.messages);
+      if (saved.currentPackage) {
+        setCurrentPackage(saved.currentPackage);
+        pkgRef.current = saved.currentPackage;
+        setChecklist(validatePackage(saved.currentPackage).checklist);
+      }
+    }
+    setHydrated(true);
+  }, []);
+
+  // Auto-save to localStorage on changes (only after hydration)
+  useEffect(() => {
+    if (hydrated) {
+      saveSession(messages, currentPackage, msgId);
+    }
+  }, [messages, currentPackage, hydrated]);
 
   const addMessage = (role: 'user' | 'agent', content: string, pkg?: AlbaGoGamePackage) => {
     const msg: ChatMessage = {
@@ -264,6 +276,6 @@ export function useGameSession(): UseGameSessionReturn {
     tickTest,
     loadPackageFromJSON,
     clearSession,
-    hasSavedSession: !!saved,
+    hasSavedSession: hydrated && messages.length > 0,
   };
 }
