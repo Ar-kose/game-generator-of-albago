@@ -1,7 +1,6 @@
-import Anthropic from '@anthropic-ai/sdk';
+import OpenAI from 'openai';
 import type { AlbaGoGamePackage } from './types';
 import { validatePackage } from './validator';
-import { TEMPLATES } from './templates';
 
 const SYSTEM_PROMPT = `Sen AlbaGo AI Game Builder Agent'sın.
 
@@ -80,27 +79,31 @@ export interface GenerateResult {
   rawResponse?: string;
 }
 
+function createClient(apiKey: string) {
+  return new OpenAI({
+    apiKey,
+    baseURL: 'https://api.deepseek.com',
+  });
+}
+
 export async function generateGamePackage(
   userPrompt: string,
   apiKey: string
 ): Promise<GenerateResult> {
-  const anthropic = new Anthropic({ apiKey });
+  const openai = createClient(apiKey);
 
   try {
-    const response = await anthropic.messages.create({
-      model: 'claude-sonnet-4-6',
+    const response = await openai.chat.completions.create({
+      model: 'deepseek-chat',
       max_tokens: 4096,
-      system: SYSTEM_PROMPT,
+      temperature: 0.7,
       messages: [
-        { role: 'user', content: userPrompt }
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: userPrompt },
       ],
     });
 
-    const text = response.content
-      .filter(block => block.type === 'text')
-      .map(block => (block as any).text)
-      .join('')
-      .trim();
+    const text = response.choices[0]?.message?.content?.trim() || '';
 
     let jsonStr = text;
     const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);
@@ -150,26 +153,23 @@ export async function refineGamePackage(
   feedback: string,
   apiKey: string
 ): Promise<GenerateResult> {
-  const anthropic = new Anthropic({ apiKey });
+  const openai = createClient(apiKey);
 
   try {
-    const response = await anthropic.messages.create({
-      model: 'claude-sonnet-4-6',
+    const response = await openai.chat.completions.create({
+      model: 'deepseek-chat',
       max_tokens: 4096,
-      system: SYSTEM_PROMPT,
+      temperature: 0.7,
       messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
         {
           role: 'user',
-          content: `Mevcut oyun paketi:\n${currentJson}\n\nKullanıcı düzeltme isteği: ${feedback}\n\nLütfen paketi düzelt ve SADECE güncellenmiş JSON'u döndür.`
+          content: `Mevcut oyun paketi:\n${currentJson}\n\nKullanıcı düzeltme isteği: ${feedback}\n\nLütfen paketi düzelt ve SADECE güncellenmiş JSON'u döndür.`,
         },
       ],
     });
 
-    const text = response.content
-      .filter(block => block.type === 'text')
-      .map(block => (block as any).text)
-      .join('')
-      .trim();
+    const text = response.choices[0]?.message?.content?.trim() || '';
 
     let jsonStr = text;
     const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);

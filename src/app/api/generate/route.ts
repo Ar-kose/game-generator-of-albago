@@ -6,10 +6,10 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { prompt, action, currentPackage, feedback } = body;
 
-    const apiKey = process.env.ANTHROPIC_API_KEY;
+    const apiKey = process.env.DEEPSEEK_API_KEY;
     if (!apiKey || apiKey === 'your-api-key-here') {
       return NextResponse.json(
-        { success: false, error: 'ANTHROPIC_API_KEY tanımlanmamış. .env.local dosyasını kontrol edin.' },
+        { success: false, error: 'DEEPSEEK_API_KEY tanımlanmamış. .env.local dosyasını kontrol edin.' },
         { status: 500 }
       );
     }
