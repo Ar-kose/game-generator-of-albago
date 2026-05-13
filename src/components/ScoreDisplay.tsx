@@ -8,8 +8,10 @@ interface ScoreDisplayProps {
 }
 
 export default function ScoreDisplay({ state, durationSec }: ScoreDisplayProps) {
-  const elapsedSec = Math.floor(state.elapsedMs / 1000);
-  const remaining = Math.max(0, durationSec - elapsedSec);
+  const phaseSec = Math.floor(state.phaseElapsedMs / 1000);
+  const remaining = state.phase === 'PLAYING'
+    ? Math.max(0, durationSec - phaseSec)
+    : durationSec;
 
   const phaseLabel: Record<string, string> = {
     IDLE: 'Hazır',

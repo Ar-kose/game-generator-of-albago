@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pose, type Results } from '@mediapipe/pose';
 import { classifyMotion, resetHistory, type MotionResult } from '@/lib/motion-classifier';
+
+const INIT_TIMEOUT_MS = 20000;
 
 interface UseMotionDetectionReturn {
   motionResult: MotionResult;
@@ -23,11 +25,13 @@ export function useMotionDetection(
   const [loadError, setLoadError] = useState<string | null>(null);
   const poseRef = useRef<any>(null);
   const animFrameRef = useRef<number>(0);
+  const cancelledRef = useRef(false);
 
   useEffect(() => {
     if (!enabled) return;
 
-    let cancelled = false;
+    cancelledRef.current = false;
+    let initTimeout: ReturnType<typeof setTimeout>;
 
     const initPose = async () => {
       try {
@@ -35,6 +39,8 @@ export function useMotionDetection(
           locateFile: (file: string) =>
             `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`,
         });
+
+        poseRef.current = pose;
 
         pose.setOptions({
           modelComplexity: 1,
@@ -45,7 +51,7 @@ export function useMotionDetection(
         });
 
         pose.onResults((results: Results) => {
-          if (cancelled) return;
+          if (cancelledRef.current) return;
           const lm = results.poseLandmarks;
           if (lm && lm.length >= 25) {
             setLandmarks(lm);
@@ -61,14 +67,30 @@ export function useMotionDetection(
           }
         });
 
+        // Timeout: if init takes too long, show error
+        initTimeout = setTimeout(() => {
+          if (!cancelledRef.current && !isLoaded) {
+            setLoadError('MediaPipe modeli yüklenemedi (zaman aşımı). İnternet bağlantını kontrol edip sayfayı yenile.');
+          }
+        }, INIT_TIMEOUT_MS);
+
         await pose.initialize();
-        if (!cancelled) {
+
+        clearTimeout(initTimeout);
+
+        if (!cancelledRef.current) {
           setIsLoaded(true);
           setLoadError(null);
         }
       } catch (err: any) {
-        if (!cancelled) {
-          setLoadError(`MediaPipe yüklenemedi: ${err.message}`);
+        clearTimeout(initTimeout);
+        if (!cancelledRef.current) {
+          const msg = err.message || 'Bilinmeyen hata';
+          if (msg.includes('NetworkError') || msg.includes('Failed to fetch')) {
+            setLoadError('MediaPipe model dosyaları indirilemedi. İnternet bağlantını kontrol et ve sayfayı yenile.');
+          } else {
+            setLoadError(`MediaPipe yüklenemedi: ${msg}`);
+          }
         }
       }
     };
@@ -76,32 +98,34 @@ export function useMotionDetection(
     initPose();
 
     return () => {
-      cancelled = true;
+      cancelledRef.current = true;
+      clearTimeout(initTimeout);
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
       if (poseRef.current) {
-        poseRef.current.close();
+        try { poseRef.current.close(); } catch {}
         poseRef.current = null;
       }
       resetHistory();
     };
   }, [enabled]);
 
+  // Frame processing loop
   useEffect(() => {
     if (!enabled || !poseRef.current || !isLoaded) return;
 
     let running = true;
 
     const processFrame = async () => {
-      if (!running) return;
+      if (!running || cancelledRef.current) return;
       const video = videoRef.current;
       if (video && video.readyState >= 2 && poseRef.current) {
         try {
           await poseRef.current.send({ image: video });
         } catch {
-          // ignore frame errors
+          // ignore per-frame errors
         }
       }
-      if (running) {
+      if (running && !cancelledRef.current) {
         animFrameRef.current = requestAnimationFrame(processFrame);
       }
     };
