@@ -6,7 +6,7 @@ import * as tf from '@tensorflow/tfjs-core';
 import '@tensorflow/tfjs-backend-cpu';
 import { classifyMotion, resetHistory, type MotionResult } from '@/lib/motion-classifier';
 
-const DETECT_INTERVAL_MS = 100; // CPU is slower, run at ~10fps
+const DETECT_INTERVAL_MS = 200; // CPU'da ~5 FPS yeterli, kasmayı önler
 
 interface UseMotionDetectionReturn {
   motionResult: MotionResult;

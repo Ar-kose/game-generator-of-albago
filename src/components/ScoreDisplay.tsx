@@ -1,13 +1,16 @@
 'use client';
 
 import type { SimState } from '@/lib/game-simulator';
+import type { Template, SceneCommand } from '@/lib/types';
 
 interface ScoreDisplayProps {
   state: SimState;
   durationSec: number;
+  template?: Template;
+  commands?: SceneCommand[];
 }
 
-export default function ScoreDisplay({ state, durationSec }: ScoreDisplayProps) {
+export default function ScoreDisplay({ state, durationSec, template, commands }: ScoreDisplayProps) {
   const phaseSec = Math.floor(state.phaseElapsedMs / 1000);
   const remaining = state.phase === 'PLAYING'
     ? Math.max(0, durationSec - phaseSec)
@@ -22,8 +25,12 @@ export default function ScoreDisplay({ state, durationSec }: ScoreDisplayProps) 
     COMPLETE: 'Tamamlandı!',
   };
 
+  const currentCmd = template === 'SCENE_PLAY' && commands && commands.length > 0
+    ? commands[state.currentCommandIndex % commands.length]
+    : null;
+
   return (
-    <div className="absolute top-2 left-2 right-2 z-20">
+    <div className="absolute top-2 left-2 right-2 z-20 pointer-events-none">
       {/* Status Bar */}
       <div className="flex items-center justify-between mb-2">
         <div className={`px-3 py-1 rounded-full text-xs font-bold ${
@@ -42,9 +49,18 @@ export default function ScoreDisplay({ state, durationSec }: ScoreDisplayProps) 
         )}
       </div>
 
+      {/* SCENE_PLAY command prompt — large centered text */}
+      {state.phase === 'PLAYING' && currentCmd && (
+        <div className="absolute inset-0 flex items-center justify-center z-30" style={{ top: '-60px' }}>
+          <div className="bg-black/70 text-white px-8 py-4 rounded-xl text-center animate-pulse">
+            <p className="text-4xl font-extrabold tracking-wider">{currentCmd.prompt}</p>
+          </div>
+        </div>
+      )}
+
       {/* Countdown Overlay */}
       {state.phase === 'COUNTDOWN' && (
-        <div className="absolute inset-0 flex items-center justify-center z-30">
+        <div className="absolute inset-0 flex items-center justify-center z-30" style={{ top: '-60px' }}>
           <div className="text-8xl font-bold text-white animate-pulse drop-shadow-lg">
             {Math.ceil(state.countdownValue)}
           </div>
@@ -85,7 +101,7 @@ export default function ScoreDisplay({ state, durationSec }: ScoreDisplayProps) 
 
       {/* Complete summary */}
       {state.phase === 'COMPLETE' && state.summary && (
-        <div className="absolute inset-0 flex items-center justify-center z-30 bg-black/60">
+        <div className="absolute inset-0 flex items-center justify-center z-30 bg-black/60" style={{ top: '-60px' }}>
           <div className="bg-gray-800 p-6 rounded-xl text-center">
             <p className="text-2xl font-bold text-green-400 mb-2">Tamamlandı!</p>
             <p className="text-white text-lg">Skor: {state.score}</p>

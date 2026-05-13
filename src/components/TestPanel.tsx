@@ -127,7 +127,12 @@ export default function TestPanel({ pkg, testActive, simState, onStartTest, onSt
 
         {/* Score HUD (only when MediaPipe loaded) */}
         {testActive && isLoaded && (
-          <ScoreDisplay state={simState} durationSec={pkg?.game.durationSec || 60} />
+          <ScoreDisplay
+            state={simState}
+            durationSec={pkg?.game.durationSec || 60}
+            template={pkg?.game.template}
+            commands={pkg?.rules.commands}
+          />
         )}
 
         {/* Waiting for MediaPipe overlay */}
