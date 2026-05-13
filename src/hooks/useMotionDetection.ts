@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Pose, type Results } from '@mediapipe/pose';
+import * as poseDetection from '@tensorflow-models/pose-detection';
+import '@tensorflow/tfjs-core';
+import '@tensorflow/tfjs-backend-webgl';
 import { classifyMotion, resetHistory, type MotionResult } from '@/lib/motion-classifier';
 
-const INIT_TIMEOUT_MS = 20000;
+const DETECT_INTERVAL_MS = 50; // run detection every 50ms (20fps) to save CPU
 
 interface UseMotionDetectionReturn {
   motionResult: MotionResult;
@@ -23,114 +25,104 @@ export function useMotionDetection(
   const [landmarks, setLandmarks] = useState<any[] | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const poseRef = useRef<any>(null);
+  const detectorRef = useRef<poseDetection.PoseDetector | null>(null);
   const animFrameRef = useRef<number>(0);
   const cancelledRef = useRef(false);
+  const lastDetectRef = useRef(0);
 
+  // Initialize TF.js + MoveNet detector
   useEffect(() => {
     if (!enabled) return;
 
     cancelledRef.current = false;
-    let initTimeout: ReturnType<typeof setTimeout>;
+    let timeout: ReturnType<typeof setTimeout>;
 
-    const initPose = async () => {
+    const init = async () => {
       try {
-        const pose = new Pose({
-          locateFile: (file: string) =>
-            `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`,
-        });
-
-        poseRef.current = pose;
-
-        pose.setOptions({
-          modelComplexity: 1,
-          smoothLandmarks: true,
-          enableSegmentation: false,
-          minDetectionConfidence: 0.5,
-          minTrackingConfidence: 0.5,
-        });
-
-        pose.onResults((results: Results) => {
-          if (cancelledRef.current) return;
-          const lm = results.poseLandmarks;
-          if (lm && lm.length >= 25) {
-            setLandmarks(lm);
-            const result = classifyMotion(lm as any);
-            setMotionResult(result);
-          } else {
-            setLandmarks(null);
-            setMotionResult({
-              motion: 'USER_OUT_OF_FRAME',
-              confidence: 1.0,
-              details: 'Vücut algılanamadı',
-            });
+        timeout = setTimeout(() => {
+          if (!cancelledRef.current) {
+            setLoadError('Model yüklenemedi (zaman aşımı). Sayfayı yenileyip tekrar dene.');
           }
-        });
+        }, 25000);
 
-        // Timeout: if init takes too long, show error
-        initTimeout = setTimeout(() => {
-          if (!cancelledRef.current && !isLoaded) {
-            setLoadError('MediaPipe modeli yüklenemedi (zaman aşımı). İnternet bağlantını kontrol edip sayfayı yenile.');
+        const detector = await poseDetection.createDetector(
+          poseDetection.SupportedModels.MoveNet,
+          {
+            modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
           }
-        }, INIT_TIMEOUT_MS);
+        );
 
-        await pose.initialize();
-
-        clearTimeout(initTimeout);
+        clearTimeout(timeout);
 
         if (!cancelledRef.current) {
+          detectorRef.current = detector;
           setIsLoaded(true);
           setLoadError(null);
         }
       } catch (err: any) {
-        clearTimeout(initTimeout);
+        clearTimeout(timeout);
         if (!cancelledRef.current) {
-          const msg = err.message || 'Bilinmeyen hata';
-          if (msg.includes('NetworkError') || msg.includes('Failed to fetch')) {
-            setLoadError('MediaPipe model dosyaları indirilemedi. İnternet bağlantını kontrol et ve sayfayı yenile.');
+          const msg = err.message || '';
+          if (msg.includes('WebGL') || msg.includes('backend')) {
+            setLoadError('WebGL desteklenmiyor. Tarayıcı donanım hızlandırmayı açın veya farklı tarayıcı deneyin.');
           } else {
-            setLoadError(`MediaPipe yüklenemedi: ${msg}`);
+            setLoadError(`Model yüklenemedi: ${msg}`);
           }
         }
       }
     };
 
-    initPose();
+    init();
 
     return () => {
       cancelledRef.current = true;
-      clearTimeout(initTimeout);
+      clearTimeout(timeout);
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-      if (poseRef.current) {
-        try { poseRef.current.close(); } catch {}
-        poseRef.current = null;
-      }
+      detectorRef.current = null;
       resetHistory();
     };
   }, [enabled]);
 
-  // Frame processing loop
+  // Detection loop
   useEffect(() => {
-    if (!enabled || !poseRef.current || !isLoaded) return;
+    if (!enabled || !detectorRef.current || !isLoaded) return;
 
     let running = true;
 
-    const processFrame = async () => {
+    const detect = async (timestamp: number) => {
       if (!running || cancelledRef.current) return;
+
       const video = videoRef.current;
-      if (video && video.readyState >= 2 && poseRef.current) {
-        try {
-          await poseRef.current.send({ image: video });
-        } catch {
-          // ignore per-frame errors
+      if (video && video.readyState >= 2 && detectorRef.current) {
+        // Throttle detection to save CPU
+        if (timestamp - lastDetectRef.current >= DETECT_INTERVAL_MS) {
+          lastDetectRef.current = timestamp;
+          try {
+            const poses = await detectorRef.current.estimatePoses(video);
+            if (poses.length > 0 && poses[0].keypoints) {
+              setLandmarks(poses[0].keypoints);
+              const result = classifyMotion(poses[0].keypoints);
+              setMotionResult(result);
+            } else {
+              setLandmarks(null);
+              setMotionResult({
+                motion: 'USER_OUT_OF_FRAME',
+                confidence: 1.0,
+                details: 'Vücut algılanamadı',
+              });
+            }
+          } catch {
+            // skip frame errors
+          }
         }
       }
+
       if (running && !cancelledRef.current) {
-        animFrameRef.current = requestAnimationFrame(processFrame);
+        animFrameRef.current = requestAnimationFrame(detect);
       }
     };
 
-    processFrame();
+    animFrameRef.current = requestAnimationFrame(detect);
 
     return () => {
       running = false;

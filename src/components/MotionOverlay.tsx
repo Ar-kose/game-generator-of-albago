@@ -7,10 +7,15 @@ interface MotionOverlayProps {
   containerRef: React.RefObject<HTMLDivElement | null>;
 }
 
+// MoveNet COCO 17 keypoint skeleton connections
 const CONNECTIONS = [
-  [11, 12], [11, 23], [12, 24], [23, 24],
-  [11, 13], [13, 15], [12, 14], [14, 16],
-  [23, 25], [25, 27], [24, 26], [26, 28],
+  [5, 6],   // shoulders
+  [5, 7], [7, 9],   // left arm
+  [6, 8], [8, 10],  // right arm
+  [5, 11], [6, 12], // torso
+  [11, 12], // hips
+  [11, 13], [13, 15], // left leg
+  [12, 14], [14, 16], // right leg
 ];
 
 export default function MotionOverlay({ landmarks, containerRef }: MotionOverlayProps) {
@@ -46,16 +51,30 @@ export default function MotionOverlay({ landmarks, containerRef }: MotionOverlay
 
     ctx.clearRect(0, 0, size.w, size.h);
 
-    if (!landmarks) return;
+    if (!landmarks || landmarks.length < 17) return;
 
-    // Mirror the x-coordinates to match video scale-x-[-1]
+    // TF.js MoveNet keypoints are in pixel coords (videoWidth x videoHeight).
+    // We need to scale them to canvas size.
+    // Assuming video is 640x480 (standard webcam).
+    const videoW = 640;
+    const videoH = 480;
+    const sx = size.w / videoW;
+    const sy = size.h / videoH;
+    const scale = Math.min(sx, sy);
+    const ox = (size.w - videoW * scale) / 2;
+    const oy = (size.h - videoH * scale) / 2;
+
     ctx.strokeStyle = 'rgba(0, 255, 100, 0.7)';
     ctx.lineWidth = Math.max(2, size.w / 300);
+
     for (const [i, j] of CONNECTIONS) {
-      if (landmarks[i] && landmarks[j]) {
+      const a = landmarks[i];
+      const b = landmarks[j];
+      if (a && b && a.score > 0.3 && b.score > 0.3) {
         ctx.beginPath();
-        ctx.moveTo((1 - landmarks[i].x) * size.w, landmarks[i].y * size.h);
-        ctx.lineTo((1 - landmarks[j].x) * size.w, landmarks[j].y * size.h);
+        // Mirror x to match video scale-x-[-1]
+        ctx.moveTo((videoW - a.x) * scale + ox, a.y * scale + oy);
+        ctx.lineTo((videoW - b.x) * scale + ox, b.y * scale + oy);
         ctx.stroke();
       }
     }
@@ -63,9 +82,9 @@ export default function MotionOverlay({ landmarks, containerRef }: MotionOverlay
     ctx.fillStyle = 'rgba(0, 255, 100, 0.9)';
     const dotRadius = Math.max(3, size.w / 180);
     for (const lm of landmarks) {
-      if (lm) {
+      if (lm && lm.score > 0.3) {
         ctx.beginPath();
-        ctx.arc((1 - lm.x) * size.w, lm.y * size.h, dotRadius, 0, 2 * Math.PI);
+        ctx.arc((videoW - lm.x) * scale + ox, lm.y * scale + oy, dotRadius, 0, 2 * Math.PI);
         ctx.fill();
       }
     }
