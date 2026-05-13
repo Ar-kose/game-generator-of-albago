@@ -20,6 +20,11 @@ export default function Home() {
     tickTest,
     loadPackageFromJSON,
     clearSession,
+    sessions,
+    activeSessionId,
+    switchSession,
+    newSession,
+    deleteSession,
     hasSavedSession,
   } = useGameSession();
 
@@ -57,6 +62,11 @@ export default function Home() {
             loading={loading}
             hasPackage={!!currentPackage}
             hasSavedSession={hasSavedSession}
+            sessions={sessions}
+            activeSessionId={activeSessionId}
+            onSwitchSession={switchSession}
+            onNewSession={newSession}
+            onDeleteSession={deleteSession}
           />
         </div>
 
