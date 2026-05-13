@@ -33,6 +33,12 @@ export default function ChatPanel({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Clear input and errors when switching sessions
+  useEffect(() => {
+    setInput('');
+    setLoadError(null);
+  }, [activeSessionId]);
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
