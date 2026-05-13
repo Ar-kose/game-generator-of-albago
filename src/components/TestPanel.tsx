@@ -78,14 +78,9 @@ export default function TestPanel({ pkg, testActive, simState, onStartTest, onSt
     };
   }, [testActive, isLoaded]);
 
-  const cameraStreamRef = useRef<MediaStream | null>(null);
-  useEffect(() => { cameraStreamRef.current = stream; }, [stream]);
-
   const handleStart = async () => {
-    await startCamera();
-    // Check if camera actually started after a brief delay for state to settle
-    await new Promise(r => setTimeout(r, 500));
-    if (cameraStreamRef.current && cameraStreamRef.current.active) {
+    const ok = await startCamera();
+    if (ok) {
       onStartTest();
     }
   };

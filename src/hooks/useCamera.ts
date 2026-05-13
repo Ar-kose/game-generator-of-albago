@@ -5,7 +5,7 @@ import { useState, useRef, useCallback } from 'react';
 interface UseCameraReturn {
   stream: MediaStream | null;
   error: string | null;
-  startCamera: () => Promise<void>;
+  startCamera: () => Promise<boolean>;
   stopCamera: () => void;
   videoRef: React.RefObject<HTMLVideoElement | null>;
 }
@@ -16,7 +16,7 @@ export function useCamera(): UseCameraReturn {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
-  const startCamera = useCallback(async () => {
+  const startCamera = useCallback(async (): Promise<boolean> => {
     try {
       setError(null);
       const s = await navigator.mediaDevices.getUserMedia({
@@ -30,8 +30,15 @@ export function useCamera(): UseCameraReturn {
         videoRef.current.srcObject = s;
         await videoRef.current.play();
       }
+      return true;
     } catch (err: any) {
-      setError(`Kamera erişimi reddedildi: ${err.message}`);
+      const msg = err.name === 'NotAllowedError'
+        ? 'Kamera izni reddedildi. Tarayıcı ayarlarından kameraya izin ver.'
+        : err.name === 'NotFoundError'
+        ? 'Kamera bulunamadı. Bilgisayarına kamera takılı olduğundan emin ol.'
+        : `Kamera hatası: ${err.message}`;
+      setError(msg);
+      return false;
     }
   }, []);
 
