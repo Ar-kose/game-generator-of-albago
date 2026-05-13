@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import * as poseDetection from '@tensorflow-models/pose-detection';
-import '@tensorflow/tfjs-core';
-import '@tensorflow/tfjs-backend-webgl';
+import * as tf from '@tensorflow/tfjs-core';
+import '@tensorflow/tfjs-backend-cpu';
 import { classifyMotion, resetHistory, type MotionResult } from '@/lib/motion-classifier';
 
-const DETECT_INTERVAL_MS = 50; // run detection every 50ms (20fps) to save CPU
+const DETECT_INTERVAL_MS = 100; // CPU is slower, run at ~10fps
 
 interface UseMotionDetectionReturn {
   motionResult: MotionResult;
@@ -30,7 +30,7 @@ export function useMotionDetection(
   const cancelledRef = useRef(false);
   const lastDetectRef = useRef(0);
 
-  // Initialize TF.js + MoveNet detector
+  // Initialize TF.js backend + MoveNet detector
   useEffect(() => {
     if (!enabled) return;
 
@@ -39,11 +39,23 @@ export function useMotionDetection(
 
     const init = async () => {
       try {
+        // Try WebGL first, fall back to CPU
+        try {
+          await tf.ready();
+          await tf.setBackend('webgl');
+        } catch {
+          try {
+            await tf.setBackend('cpu');
+          } catch {
+            // cpu backend already registered via import
+          }
+        }
+
         timeout = setTimeout(() => {
           if (!cancelledRef.current) {
             setLoadError('Model yüklenemedi (zaman aşımı). Sayfayı yenileyip tekrar dene.');
           }
-        }, 25000);
+        }, 30000);
 
         const detector = await poseDetection.createDetector(
           poseDetection.SupportedModels.MoveNet,
@@ -63,11 +75,7 @@ export function useMotionDetection(
         clearTimeout(timeout);
         if (!cancelledRef.current) {
           const msg = err.message || '';
-          if (msg.includes('WebGL') || msg.includes('backend')) {
-            setLoadError('WebGL desteklenmiyor. Tarayıcı donanım hızlandırmayı açın veya farklı tarayıcı deneyin.');
-          } else {
-            setLoadError(`Model yüklenemedi: ${msg}`);
-          }
+          setLoadError(`Model yüklenemedi: ${msg}. Sayfayı yenileyip dene.`);
         }
       }
     };
