@@ -44,9 +44,9 @@ export default function TestPanel({ pkg, testActive, simState, onStartTest, onSt
     }
   }, [testActive]);
 
-  // Game tick loop - only restarts when testActive changes
+  // Game tick loop — only runs when testActive AND MediaPipe is loaded
   useEffect(() => {
-    if (!testActive) return;
+    if (!testActive || !isLoaded) return;
 
     let running = true;
     let frameId: number;
@@ -61,7 +61,6 @@ export default function TestPanel({ pkg, testActive, simState, onStartTest, onSt
         delta = timestamp - lastTickRef.current;
       }
 
-      // Clamp to reasonable range
       if (delta <= 0) delta = 16;
       if (delta > MAX_DELTA_MS) delta = MAX_DELTA_MS;
 
@@ -77,7 +76,7 @@ export default function TestPanel({ pkg, testActive, simState, onStartTest, onSt
       cancelAnimationFrame(frameId);
       lastTickRef.current = 0;
     };
-  }, [testActive]);
+  }, [testActive, isLoaded]);
 
   const handleStart = async () => {
     await startCamera();
@@ -129,6 +128,13 @@ export default function TestPanel({ pkg, testActive, simState, onStartTest, onSt
         {/* Score HUD (only when MediaPipe loaded) */}
         {testActive && isLoaded && (
           <ScoreDisplay state={simState} durationSec={pkg?.game.durationSec || 60} />
+        )}
+
+        {/* Waiting for MediaPipe overlay */}
+        {testActive && !isLoaded && !loadError && (
+          <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-20 bg-black/60 text-white text-sm px-4 py-2 rounded-full">
+            Kamera hazır, hareket algılama başlatılıyor...
+          </div>
         )}
 
         {/* Corner status badge */}
