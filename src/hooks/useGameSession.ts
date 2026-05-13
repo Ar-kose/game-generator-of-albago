@@ -242,13 +242,14 @@ export function useGameSession(): UseGameSessionReturn {
 
         addMessage('agent', summary, pkg);
       } else {
-        const errorMsg = `❌ Paket üretilemedi: ${data.error || 'Bilinmeyen hata'}`;
-        const suggestion = data.suggestion ? `\n\nÖneri: ${data.suggestion}` : '';
-        addMessage('agent', errorMsg + suggestion);
+        const errorMsg = `❌ **Paket üretilemedi**\n\n${data.error || 'Bilinmeyen hata'}`;
+        const suggestion = data.suggestion ? `\n\n💡 ${data.suggestion}` : '';
+        const raw = data.rawResponse ? `\n\n\`\`\`\n${data.rawResponse.slice(0, 300)}\n\`\`\`` : '';
+        addMessage('agent', errorMsg + suggestion + raw);
         setError(data.error);
       }
     } catch (err: any) {
-      addMessage('agent', `❌ Bağlantı hatası: ${err.message}`);
+      addMessage('agent', `❌ **Bağlantı hatası**\n\nSunucuya erişilemedi: ${err.message}\n\nSebep: İnternet bağlantını veya \`.env.local\` dosyasındaki API key\'i kontrol et.`);
       setError(err.message);
     } finally {
       setLoading(false);
