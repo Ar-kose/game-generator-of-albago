@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import type { ChatMessage, AlbaGoGamePackage } from '@/lib/types';
 
 interface ChatPanelProps {
@@ -8,13 +8,22 @@ interface ChatPanelProps {
   onSend: (prompt: string) => void;
   onRefine: (feedback: string) => void;
   onTest: (pkg: AlbaGoGamePackage) => void;
+  onLoadPackage: (jsonStr: string) => { success: boolean; error?: string };
+  onClearSession: () => void;
   loading: boolean;
   hasPackage: boolean;
+  hasSavedSession: boolean;
 }
 
-export default function ChatPanel({ messages, onSend, onRefine, onTest, loading, hasPackage }: ChatPanelProps) {
+export default function ChatPanel({
+  messages, onSend, onRefine, onTest,
+  onLoadPackage, onClearSession,
+  loading, hasPackage, hasSavedSession,
+}: ChatPanelProps) {
   const [input, setInput] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -27,18 +36,97 @@ export default function ChatPanel({ messages, onSend, onRefine, onTest, loading,
     setInput('');
   };
 
+  const handleFileLoad = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const text = ev.target?.result as string;
+      const result = onLoadPackage(text);
+      if (!result.success) {
+        setLoadError(result.error || 'Yükleme başarısız');
+      } else {
+        setLoadError(null);
+      }
+    };
+    reader.onerror = () => {
+      setLoadError('Dosya okunamadı.');
+    };
+    reader.readAsText(file);
+
+    // Reset input so same file can be re-loaded
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  }, [onLoadPackage]);
+
   return (
     <div className="flex flex-col h-full bg-gray-900 border-r border-gray-700">
-      <div className="p-3 bg-gray-800 border-b border-gray-700">
-        <h2 className="text-sm font-bold text-white uppercase tracking-wider">Oyun Sohbeti</h2>
+      {/* Header */}
+      <div className="p-3 bg-gray-800 border-b border-gray-700 flex items-center justify-between">
+        <div>
+          <h2 className="text-sm font-bold text-white uppercase tracking-wider">Oyun Sohbeti</h2>
+          {hasSavedSession && messages.length > 0 && (
+            <span className="text-[10px] text-green-500">● oturum kaydedildi</span>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          {/* Load JSON */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,.albago-game.json"
+            onChange={handleFileLoad}
+            className="hidden"
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="px-2 py-1 text-[10px] bg-gray-700 hover:bg-gray-600 text-gray-300 rounded transition-colors"
+            title="Önceden indirdiğin .albago-game.json dosyasını yükle"
+          >
+            📂 Yükle
+          </button>
+          {/* Clear session */}
+          {messages.length > 0 && (
+            <button
+              onClick={() => {
+                if (confirm('Tüm sohbet geçmişi ve paket silinecek. Emin misin?')) {
+                  onClearSession();
+                  setLoadError(null);
+                }
+              }}
+              className="px-2 py-1 text-[10px] bg-gray-700 hover:bg-red-700 text-gray-300 rounded transition-colors"
+              title="Oturumu temizle"
+            >
+              🗑️
+            </button>
+          )}
+        </div>
       </div>
 
+      {/* Messages */}
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
+        {loadError && (
+          <div className="bg-red-900/40 text-red-400 text-xs p-2 rounded">
+            ⚠️ {loadError}
+          </div>
+        )}
+
         {messages.length === 0 && (
           <div className="text-gray-500 text-sm text-center mt-8">
             <p className="text-lg mb-2">🎮</p>
             <p>Oyun fikrini doğal dille yaz.</p>
             <p className="text-xs mt-1 text-gray-600">Örnek: "Meyve kesme oyunu yap, jumping jack ile kesilsin squat ile bonus gelsin"</p>
+            <div className="mt-4 pt-4 border-t border-gray-700/50">
+              <p className="text-xs text-gray-500 mb-2">veya önceden indirdiğin paketi yükle:</p>
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                className="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-300 text-xs rounded transition-colors"
+              >
+                📂 .albago-game.json Yükle
+              </button>
+            </div>
           </div>
         )}
 
@@ -68,6 +156,7 @@ export default function ChatPanel({ messages, onSend, onRefine, onTest, loading,
         <div ref={messagesEndRef} />
       </div>
 
+      {/* Input */}
       <form onSubmit={handleSubmit} className="p-3 bg-gray-800 border-t border-gray-700">
         {loading ? (
           <div className="flex items-center gap-2 text-gray-400 text-sm p-2">

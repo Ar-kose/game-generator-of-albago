@@ -18,6 +18,9 @@ export default function Home() {
     startTest,
     stopTest,
     tickTest,
+    loadPackageFromJSON,
+    clearSession,
+    hasSavedSession,
   } = useGameSession();
 
   const validationPassed = checklist.length > 0 && checklist.every(c => c.passed);
@@ -48,11 +51,12 @@ export default function Home() {
             messages={messages}
             onSend={sendPrompt}
             onRefine={refinePackage}
-            onTest={() => {
-              if (currentPackage) startTest(currentPackage);
-            }}
+            onTest={(pkg) => startTest(pkg)}
+            onLoadPackage={loadPackageFromJSON}
+            onClearSession={clearSession}
             loading={loading}
             hasPackage={!!currentPackage}
+            hasSavedSession={hasSavedSession}
           />
         </div>
 

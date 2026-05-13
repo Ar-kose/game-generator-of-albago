@@ -1,10 +1,49 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import type { AlbaGoGamePackage, ChatMessage, Checklist } from '@/lib/types';
 import { validatePackage } from '@/lib/validator';
 import { createSimState, tickSimulation, type SimState } from '@/lib/game-simulator';
 import type { MotionResult } from '@/lib/motion-classifier';
+
+const STORAGE_KEY = 'albago-session';
+
+interface StoredSession {
+  messages: ChatMessage[];
+  currentPackage: AlbaGoGamePackage | null;
+  msgIdCounter: number;
+}
+
+function loadSession(): StoredSession | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    return {
+      messages: data.messages || [],
+      currentPackage: data.currentPackage || null,
+      msgIdCounter: data.msgIdCounter || 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(messages: ChatMessage[], pkg: AlbaGoGamePackage | null, counter: number) {
+  if (typeof window === 'undefined') return;
+  try {
+    // Only persist last 50 messages to avoid storage bloat
+    const trimmed = messages.slice(-50);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      messages: trimmed,
+      currentPackage: pkg,
+      msgIdCounter: counter,
+    }));
+  } catch {
+    // localStorage full or unavailable
+  }
+}
 
 interface UseGameSessionReturn {
   messages: ChatMessage[];
@@ -19,20 +58,35 @@ interface UseGameSessionReturn {
   startTest: (pkg: AlbaGoGamePackage) => void;
   stopTest: () => void;
   tickTest: (motionResult: MotionResult, deltaMs: number) => void;
+  loadPackageFromJSON: (jsonStr: string) => { success: boolean; error?: string };
+  clearSession: () => void;
+  hasSavedSession: boolean;
 }
 
 let msgId = 0;
 
 export function useGameSession(): UseGameSessionReturn {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [currentPackage, setCurrentPackage] = useState<AlbaGoGamePackage | null>(null);
-  const [checklist, setChecklist] = useState<Checklist>([]);
+  const saved = loadSession();
+  if (saved) {
+    msgId = saved.msgIdCounter;
+  }
+
+  const [messages, setMessages] = useState<ChatMessage[]>(saved?.messages || []);
+  const [currentPackage, setCurrentPackage] = useState<AlbaGoGamePackage | null>(saved?.currentPackage || null);
+  const [checklist, setChecklist] = useState<Checklist>(
+    saved?.currentPackage ? validatePackage(saved.currentPackage).checklist : []
+  );
   const [simState, setSimState] = useState<SimState>(createSimState());
   const [testActive, setTestActive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const pkgRef = useRef<AlbaGoGamePackage | null>(null);
+  const pkgRef = useRef<AlbaGoGamePackage | null>(saved?.currentPackage || null);
   const simStateRef = useRef<SimState>(simState);
+
+  // Auto-save to localStorage on changes
+  useEffect(() => {
+    saveSession(messages, currentPackage, msgId);
+  }, [messages, currentPackage]);
 
   const addMessage = (role: 'user' | 'agent', content: string, pkg?: AlbaGoGamePackage) => {
     const msg: ChatMessage = {
@@ -51,10 +105,16 @@ export function useGameSession(): UseGameSessionReturn {
     addMessage('user', prompt);
 
     try {
+      // Send current package context if exists (for refinement without explicit feedback)
+      const body: any = { prompt };
+      if (currentPackage) {
+        body.contextPackage = currentPackage;
+      }
+
       const res = await fetch('/api/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
 
@@ -82,7 +142,7 @@ export function useGameSession(): UseGameSessionReturn {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentPackage]);
 
   const refinePackage = useCallback(async (feedback: string) => {
     if (!currentPackage) return;
@@ -144,6 +204,51 @@ export function useGameSession(): UseGameSessionReturn {
     });
   }, []);
 
+  const loadPackageFromJSON = useCallback((jsonStr: string): { success: boolean; error?: string } => {
+    try {
+      const pkg = JSON.parse(jsonStr);
+
+      if (!pkg.packageType || pkg.packageType !== 'ALBAGO_GAME_PACKAGE') {
+        return { success: false, error: 'Bu geçerli bir AlbaGo oyun paketi değil (packageType uyuşmuyor).' };
+      }
+      if (!pkg.schemaVersion) {
+        return { success: false, error: 'schemaVersion eksik.' };
+      }
+
+      const { valid, checklist: cl, errors } = validatePackage(pkg);
+
+      setCurrentPackage(pkg);
+      pkgRef.current = pkg;
+      setChecklist(cl);
+
+      const template = pkg.game?.template || '?';
+      addMessage('agent',
+        `📂 **${pkg.game?.title || 'Paket'}** dosyadan yüklendi!\n\n` +
+        `Template: **${template}**\n` +
+        `Validasyon: ${cl.filter(c => c.passed).length}/${cl.length} geçti.\n` +
+        (errors.length > 0 ? `\nUyarılar:\n${errors.map(e => `- ${e}`).join('\n')}` : '') +
+        `\n\nDüzeltme yapmak için sohbetten talimat yazabilirsin.`,
+        valid ? pkg : undefined
+      );
+
+      return { success: true };
+    } catch (e: any) {
+      return { success: false, error: `JSON parse hatası: ${e.message}` };
+    }
+  }, []);
+
+  const clearSession = useCallback(() => {
+    setMessages([]);
+    setCurrentPackage(null);
+    setChecklist([]);
+    pkgRef.current = null;
+    msgId = 0;
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+    addMessage('agent', '🗑️ Oturum temizlendi. Yeni bir oyun oluşturmaya başlayabilirsin.');
+  }, []);
+
   return {
     messages,
     currentPackage,
@@ -157,5 +262,8 @@ export function useGameSession(): UseGameSessionReturn {
     startTest,
     stopTest,
     tickTest,
+    loadPackageFromJSON,
+    clearSession,
+    hasSavedSession: !!saved,
   };
 }
