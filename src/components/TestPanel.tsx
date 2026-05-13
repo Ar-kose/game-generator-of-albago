@@ -107,64 +107,64 @@ export default function TestPanel({ pkg, testActive, simState, onStartTest, onSt
       </div>
 
       <div className="flex-1 relative bg-black overflow-hidden">
-        {/* Video element */}
+        {/* Video element — always visible when test is active */}
         <video
           ref={videoRef as React.Ref<HTMLVideoElement>}
-          className="absolute top-0 left-0 w-full h-full object-cover"
+          className={`absolute top-0 left-0 w-full h-full object-cover scale-x-[-1] ${testActive ? 'opacity-100' : 'opacity-0'}`}
           playsInline
           muted
         />
 
-        {/* Loading / Error / Active overlays */}
-        {testActive && (
-          <div className="absolute inset-0 z-10">
-            {/* Camera loading stage before MediaPipe ready */}
-            {!isLoaded && !loadError && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70">
-                <div className="animate-spin h-8 w-8 border-2 border-blue-500 border-t-transparent rounded-full mb-3" />
-                <p className="text-gray-300 text-sm">MediaPipe yükleniyor...</p>
-                <p className="text-gray-500 text-xs mt-1">Pose modeli indiriliyor (~10MB), lütfen bekle.</p>
-                {camError && (
-                  <p className="text-red-400 text-xs mt-2">{camError}</p>
-                )}
-              </div>
-            )}
+        {/* Skeleton overlay (only when MediaPipe loaded) */}
+        {testActive && isLoaded && (
+          <MotionOverlay
+            landmarks={landmarks}
+            width={640}
+            height={480}
+          />
+        )}
 
-            {/* Load error */}
-            {loadError && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70 p-6">
-                <p className="text-red-400 text-sm text-center mb-2">MediaPipe yüklenemedi</p>
-                <p className="text-gray-400 text-xs text-center mb-4">{loadError}</p>
-                <button
-                  onClick={handleStop}
-                  className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-sm rounded"
-                >
-                  Testi Kapat
-                </button>
-              </div>
-            )}
+        {/* Score HUD (only when MediaPipe loaded) */}
+        {testActive && isLoaded && (
+          <ScoreDisplay state={simState} durationSec={pkg?.game.durationSec || 60} />
+        )}
 
-            {/* MediaPipe loaded: show skeleton and score */}
-            {isLoaded && (
-              <>
-                <MotionOverlay
-                  landmarks={landmarks}
-                  width={640}
-                  height={480}
-                />
-                <ScoreDisplay state={simState} durationSec={pkg?.game.durationSec || 60} />
-              </>
-            )}
+        {/* Corner status badge */}
+        {testActive && !isLoaded && !loadError && (
+          <div className="absolute top-3 left-3 z-20 bg-black/70 text-white text-xs px-3 py-1.5 rounded-full flex items-center gap-2">
+            <div className="animate-spin h-3 w-3 border-2 border-blue-500 border-t-transparent rounded-full" />
+            <span>MediaPipe yükleniyor...</span>
+          </div>
+        )}
+
+        {/* Error overlay */}
+        {testActive && loadError && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/80 p-6">
+            <p className="text-red-400 text-sm text-center mb-2">MediaPipe yüklenemedi</p>
+            <p className="text-gray-400 text-xs text-center mb-4">{loadError}</p>
+            <button
+              onClick={handleStop}
+              className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-sm rounded"
+            >
+              Testi Kapat
+            </button>
+          </div>
+        )}
+
+        {/* Camera error */}
+        {testActive && camError && (
+          <div className="absolute bottom-12 left-3 z-20 bg-red-900/80 text-red-300 text-xs px-3 py-1.5 rounded">
+            {camError}
           </div>
         )}
 
         {/* Idle state */}
         {!testActive && (
-          <div className="absolute inset-0 flex items-center justify-center z-10 bg-black/30">
+          <div className="absolute inset-0 flex items-center justify-center z-10">
             <div className="text-center text-gray-400">
               <p className="text-4xl mb-3">📷</p>
               <p className="text-sm">Test başlatmak için önce bir paket üretin</p>
-              <p className="text-xs text-gray-500 mt-1">ve sohbet panelindeki butona tıklayın</p>
+              <p className="text-xs text-gray-500 mt-1">ve ardından "Testi Başlat" butonuna tıklayın</p>
             </div>
           </div>
         )}
@@ -187,8 +187,8 @@ export default function TestPanel({ pkg, testActive, simState, onStartTest, onSt
                 </span>
               )}
             </div>
-            {!isLoaded && testActive && (
-              <span className="text-yellow-400 text-[10px]">MediaPipe yükleniyor...</span>
+            {!isLoaded && testActive && !loadError && (
+              <span className="text-yellow-400 text-[10px]">model indiriliyor...</span>
             )}
           </div>
 
