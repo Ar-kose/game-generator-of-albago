@@ -78,9 +78,16 @@ export default function TestPanel({ pkg, testActive, simState, onStartTest, onSt
     };
   }, [testActive, isLoaded]);
 
+  const cameraStreamRef = useRef<MediaStream | null>(null);
+  useEffect(() => { cameraStreamRef.current = stream; }, [stream]);
+
   const handleStart = async () => {
     await startCamera();
-    onStartTest();
+    // Check if camera actually started after a brief delay for state to settle
+    await new Promise(r => setTimeout(r, 500));
+    if (cameraStreamRef.current && cameraStreamRef.current.active) {
+      onStartTest();
+    }
   };
 
   const handleStop = () => {
@@ -161,6 +168,17 @@ export default function TestPanel({ pkg, testActive, simState, onStartTest, onSt
             >
               Testi Kapat
             </button>
+          </div>
+        )}
+
+        {/* Camera not streaming warning */}
+        {testActive && !stream && !isLoaded && !loadError && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/80">
+            <div className="text-center p-6">
+              <p className="text-red-400 text-sm mb-2">📷 Kamera başlatılamadı</p>
+              <p className="text-gray-400 text-xs mb-4">Kamera izni verdiğinden emin ol ve sayfayı yenileyip tekrar dene.</p>
+              <button onClick={handleStop} className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-sm rounded">Kapat</button>
+            </div>
           </div>
         )}
 
