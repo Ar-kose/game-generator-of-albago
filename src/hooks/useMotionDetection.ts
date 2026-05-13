@@ -3,10 +3,15 @@
 import { useEffect, useRef, useState } from 'react';
 import * as poseDetection from '@tensorflow-models/pose-detection';
 import * as tf from '@tensorflow/tfjs-core';
+import '@tensorflow/tfjs-backend-wasm';
 import '@tensorflow/tfjs-backend-cpu';
+import { setWasmPaths } from '@tensorflow/tfjs-backend-wasm';
 import { classifyMotion, resetHistory, type MotionResult } from '@/lib/motion-classifier';
 
-const DETECT_INTERVAL_MS = 200; // CPU'da ~5 FPS yeterli, kasmayı önler
+// Set WASM binary paths to CDN before any backend init
+setWasmPaths('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/');
+
+const DETECT_INTERVAL_MS = 100; // WASM backend is fast enough for 10 FPS
 
 interface UseMotionDetectionReturn {
   motionResult: MotionResult;
@@ -39,16 +44,21 @@ export function useMotionDetection(
 
     const init = async () => {
       try {
-        // Try WebGL first, fall back to CPU
-        try {
-          await tf.ready();
-          await tf.setBackend('webgl');
-        } catch {
+        // Try WebGL → WASM → CPU (WASM is 5-10x faster than CPU, runs in worker thread)
+        const backends = ['webgl', 'wasm', 'cpu'];
+        let backendSet = false;
+        for (const backend of backends) {
           try {
-            await tf.setBackend('cpu');
+            await tf.setBackend(backend);
+            await tf.ready();
+            backendSet = true;
+            break;
           } catch {
-            // cpu backend already registered via import
+            continue;
           }
+        }
+        if (!backendSet) {
+          throw new Error('Hiçbir TF.js backend çalışmadı (webgl, wasm, cpu)');
         }
 
         timeout = setTimeout(() => {
