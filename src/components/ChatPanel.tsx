@@ -64,45 +64,60 @@ export default function ChatPanel({
   return (
     <div className="flex flex-col h-full bg-gray-900 border-r border-gray-700">
       {/* Header */}
-      <div className="p-3 bg-gray-800 border-b border-gray-700 flex items-center justify-between">
-        <div>
+      <div className="p-3 bg-gray-800 border-b border-gray-700">
+        <div className="flex items-center justify-between mb-2">
           <h2 className="text-sm font-bold text-white uppercase tracking-wider">Oyun Sohbeti</h2>
-          {hasSavedSession && messages.length > 0 && (
-            <span className="text-[10px] text-green-500">● oturum kaydedildi</span>
-          )}
+          <div className="flex items-center gap-1">
+            {/* Load JSON */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,.albago-game.json"
+              onChange={handleFileLoad}
+              className="hidden"
+            />
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="px-2 py-1 text-[10px] bg-gray-700 hover:bg-gray-600 text-gray-300 rounded transition-colors"
+              title="Önceden indirdiğin .albago-game.json dosyasını yükle"
+            >
+              📂
+            </button>
+            {/* Clear session */}
+            {messages.length > 0 && (
+              <button
+                onClick={() => {
+                  if (confirm('Tüm sohbet geçmişi ve paket silinecek. Emin misin?')) {
+                    onClearSession();
+                    setLoadError(null);
+                  }
+                }}
+                className="px-2 py-1 text-[10px] bg-gray-700 hover:bg-red-700 text-gray-300 rounded transition-colors"
+                title="Oturumu temizle ve yeni oyun başlat"
+              >
+                🗑️
+              </button>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-1">
-          {/* Load JSON */}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,.albago-game.json"
-            onChange={handleFileLoad}
-            className="hidden"
-          />
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="px-2 py-1 text-[10px] bg-gray-700 hover:bg-gray-600 text-gray-300 rounded transition-colors"
-            title="Önceden indirdiğin .albago-game.json dosyasını yükle"
-          >
-            📂 Yükle
-          </button>
-          {/* Clear session */}
-          {messages.length > 0 && (
+        {messages.length > 0 && (
+          <div className="flex items-center gap-2">
+            {hasSavedSession && (
+              <span className="text-[10px] text-green-500">● oturum kaydedildi</span>
+            )}
             <button
               onClick={() => {
-                if (confirm('Tüm sohbet geçmişi ve paket silinecek. Emin misin?')) {
+                if (confirm('Yeni bir oyun oluşturmak için mevcut oturum silinecek. Devam et?')) {
                   onClearSession();
                   setLoadError(null);
                 }
               }}
-              className="px-2 py-1 text-[10px] bg-gray-700 hover:bg-red-700 text-gray-300 rounded transition-colors"
-              title="Oturumu temizle"
+              className="text-[10px] px-2 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded transition-colors ml-auto"
             >
-              🗑️
+              + Yeni Oyun
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Messages */}

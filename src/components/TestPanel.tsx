@@ -24,6 +24,9 @@ export default function TestPanel({ pkg, testActive, simState, onStartTest, onSt
   const { stream, error: camError, startCamera, stopCamera, videoRef } = useCamera();
   const { motionResult, landmarks, isLoaded, loadError } = useMotionDetection(videoRef, testActive);
 
+  // Container ref for sizing the overlay
+  const containerRef = useRef<HTMLDivElement>(null);
+
   // Use refs to avoid restarting the tick loop on every motion change
   const lastTickRef = useRef<number>(0);
   const motionRef = useRef<MotionResult>(motionResult);
@@ -106,7 +109,7 @@ export default function TestPanel({ pkg, testActive, simState, onStartTest, onSt
         )}
       </div>
 
-      <div className="flex-1 relative bg-black overflow-hidden">
+      <div ref={containerRef} className="flex-1 relative bg-black overflow-hidden">
         {/* Video element — always visible when test is active */}
         <video
           ref={videoRef as React.Ref<HTMLVideoElement>}
@@ -119,8 +122,7 @@ export default function TestPanel({ pkg, testActive, simState, onStartTest, onSt
         {testActive && isLoaded && (
           <MotionOverlay
             landmarks={landmarks}
-            width={640}
-            height={480}
+            containerRef={containerRef}
           />
         )}
 
