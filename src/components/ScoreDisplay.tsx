@@ -1,16 +1,13 @@
 'use client';
 
 import type { SimState } from '@/lib/game-simulator';
-import type { Template, SceneCommand } from '@/lib/types';
 
 interface ScoreDisplayProps {
   state: SimState;
   durationSec: number;
-  template?: Template;
-  commands?: SceneCommand[];
 }
 
-export default function ScoreDisplay({ state, durationSec, template, commands }: ScoreDisplayProps) {
+export default function ScoreDisplay({ state, durationSec }: ScoreDisplayProps) {
   const phaseSec = Math.floor(state.phaseElapsedMs / 1000);
   const remaining = state.phase === 'PLAYING'
     ? Math.max(0, durationSec - phaseSec)
@@ -24,10 +21,6 @@ export default function ScoreDisplay({ state, durationSec, template, commands }:
     PLAYING: 'OYUNDA',
     COMPLETE: 'Tamamlandı!',
   };
-
-  const currentCmd = template === 'SCENE_PLAY' && commands && commands.length > 0
-    ? commands[state.currentCommandIndex % commands.length]
-    : null;
 
   return (
     <div className="absolute top-2 left-2 right-2 z-20 pointer-events-none">
@@ -49,14 +42,6 @@ export default function ScoreDisplay({ state, durationSec, template, commands }:
         )}
       </div>
 
-      {/* SCENE_PLAY command prompt — large centered text */}
-      {state.phase === 'PLAYING' && currentCmd && (
-        <div className="absolute inset-0 flex items-center justify-center z-30" style={{ top: '-60px' }}>
-          <div className="bg-black/70 text-white px-8 py-4 rounded-xl text-center animate-pulse">
-            <p className="text-4xl font-extrabold tracking-wider">{currentCmd.prompt}</p>
-          </div>
-        </div>
-      )}
 
       {/* Countdown Overlay */}
       {state.phase === 'COUNTDOWN' && (
