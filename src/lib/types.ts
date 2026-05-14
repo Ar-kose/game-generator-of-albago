@@ -152,19 +152,38 @@ export interface ChatMessage {
   package?: AlbaGoGamePackage;
 }
 
-// ===== Test Session =====
+// ===== Test Phase =====
 export type TestPhase = 'IDLE' | 'BODY_CHECK' | 'COUNTDOWN' | 'PLAYING' | 'COMPLETE' | 'BODY_LOST';
 
-export interface TestSession {
+// ===== Test Session (base — recipes extend via Record<string, any>) =====
+export interface BaseSimState {
   phase: TestPhase;
   score: number;
   combo: number;
   maxCombo: number;
   countdownValue: number;
-  elapsedMs: number;
-  detectedMotion: Motion | null;
+  phaseElapsedMs: number;
   bodyInFrame: boolean;
   summary: string | null;
+  lastEvent: string;
+}
+
+// ===== SimState = BaseSimState + recipe extensions =====
+export type SimState = BaseSimState & Record<string, any>;
+
+// ===== Spawned Target (for FRUIT_SLASH / DODGE_RUN visuals) =====
+export interface SpawnedTarget {
+  id: number;
+  key: string;
+  label: string;
+  role: 'PRIMARY_TARGET' | 'BONUS_TARGET' | 'OBSTACLE';
+  x: number; // 0-100 percentage
+  y: number; // 0-100 percentage
+  spawnedAtMs: number;
+  hit: boolean;
+  hitAtMs: number;
+  miss: boolean;
+  lane?: number; // for DODGE_RUN
 }
 
 // ===== Validation Checklist Item =====
