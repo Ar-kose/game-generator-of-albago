@@ -1,10 +1,22 @@
 // ===== Enums =====
-export type Template = 'SCENE_PLAY' | 'FRUIT_SLASH' | 'DODGE_RUN' | 'FIT_CHALLENGE';
+export type Template =
+  | 'SCENE_PLAY' | 'FRUIT_SLASH' | 'DODGE_RUN' | 'FIT_CHALLENGE'
+  | 'TARGET_HIT' | 'ENDLESS_RUNNER'
+  | 'WHACK_A_MOLE' | 'POSE_CONTACT_TARGETS' | 'CAMERA_ARCADE_OVERLAY'
+  | 'RHYTHM_MOTION' | 'POSE_HOLD' | 'REP_COUNTER'
+  | 'MOTION_SEQUENCE' | 'INTERVAL_WORKOUT'
+  | 'QUIZ' | 'FLASHCARD' | 'MEMORY_MATCH' | 'TRUE_FALSE' | 'MATCH_PAIRS'
+  | 'REACTION' | 'CATCH_FALLING' | 'AVOID_OBSTACLE' | 'COLLECT_ITEMS'
+  | 'PROGRAM_FLOW' | 'HYBRID_SCENE';
 export type Category = 'FUN' | 'SPORT' | 'EDUCATION';
 export type Orientation = 'PORTRAIT' | 'LANDSCAPE' | 'AUTO';
 export type Difficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'CHALLENGE';
-export type CameraRequirement = 'NONE' | 'UPPER_BODY' | 'FULL_BODY' | 'HAND_TARGET' | 'POSE';
-export type Motion = 'SQUAT' | 'JUMPING_JACK' | 'JUMP_ROPE' | 'PLANK_HOLD' | 'LEFT_HAND_HIT' | 'RIGHT_HAND_HIT' | 'BAD_FORM' | 'USER_OUT_OF_FRAME';
+export type CameraRequirement = 'NONE' | 'UPPER_BODY' | 'FULL_BODY' | 'HAND_TARGET';
+export type Motion =
+  | 'SQUAT' | 'JUMPING_JACK' | 'JUMP_ROPE'
+  | 'PLANK_HOLD' | 'LEFT_HAND_HIT' | 'RIGHT_HAND_HIT'
+  | 'BOTH_HANDS_UP' | 'BALANCE' | 'POSE_STABLE' | 'POSE_LOST'
+  | 'BAD_FORM' | 'USER_OUT_OF_FRAME';
 export type RuleType = 'motion_to_score' | 'motion_to_target_hit' | 'motion_to_bonus' | 'motion_to_penalty' | 'timed_sequence' | 'scene_command' | 'dodge_obstacle' | 'hold_pose' | 'combo_chain';
 export type TargetRole = 'PRIMARY_TARGET' | 'BONUS_TARGET' | 'OBSTACLE' | 'PENALTY_TARGET';
 export type AssetType = 'cover' | 'background' | 'targets' | 'characters' | 'icons';

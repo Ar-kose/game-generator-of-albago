@@ -98,7 +98,7 @@ export function classifyMotion(kps: Keypoint[] | null): MotionResult {
     const ankW = Math.abs(la.x - ra.x);
     const lWide = ankW > hipW * 1.5 ? 1 : (ankW > hipW * 1.2 ? 0.5 : 0);
     const jj = wUp * 0.5 + lWide * 0.5;
-    if (jj > 0.6) {
+    if (jj > 0.5) {
       const r: MotionResult = { motion: 'JUMPING_JACK', confidence: jj, details: 'Jumping Jack' };
       updateHistory(r);
       return getStable();
