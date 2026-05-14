@@ -102,6 +102,11 @@ export function tickSimulation(
 
   let next = tickBasePhases(prev, pkg, deltaMs, motionResult);
 
+  // Initialize recipe-specific state on first PLAYING frame
+  if (next.phase === 'PLAYING' && prev.phase !== 'PLAYING') {
+    Object.assign(next, recipe.createSimState());
+  }
+
   if (next.phase === 'PLAYING') {
     next = recipe.tick(next, pkg, motionResult, deltaMs);
   }

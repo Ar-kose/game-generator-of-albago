@@ -60,7 +60,8 @@ export function runnerDodgeTick(
   }
 
   // Move obstacles downward (speed: 0.05 percent per ms)
-  next.activeTargets = next.activeTargets.map(t => {
+  const targets = next.activeTargets || [];
+  next.activeTargets = targets.map(t => {
     if (t.hit || t.miss) return t;
     return { ...t, y: t.y + 0.05 * deltaMs };
   });
