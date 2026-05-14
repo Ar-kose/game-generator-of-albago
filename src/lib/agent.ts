@@ -1,126 +1,13 @@
 import OpenAI from 'openai';
 import type { AlbaGoGamePackage, TestPlan } from './types';
 import { validatePackage } from './validator';
+import { buildSystemPrompt } from './agent-prompt-builder';
+import { getRecipeByTemplate } from '@/recipes/registry';
+import '@/recipes/init';
 
-const SYSTEM_PROMPT = `Sen AlbaGo AI Game Builder Agent'sın.
-
-Görevin: Kullanıcının doğal dille anlattığı oyun fikrini, AlbaGo mobil runtime'ın çalıştırabileceği deklaratif JSON paketine çevirmek.
-
-# KESİN KURALLAR (İHLAL EDİLEMEZ)
-
-1. SADECE şu template'leri kullan: SCENE_PLAY, FRUIT_SLASH, DODGE_RUN, FIT_CHALLENGE
-2. SADECE şu hareketleri kullan: SQUAT, JUMPING_JACK, JUMP_ROPE, PLANK_HOLD, LEFT_HAND_HIT, RIGHT_HAND_HIT, BAD_FORM, USER_OUT_OF_FRAME
-3. Kategori sadece: FUN, SPORT, EDUCATION
-4. Orientation sadece: PORTRAIT, LANDSCAPE, AUTO
-5. Kamera sadece: NONE, UPPER_BODY, FULL_BODY, HAND_TARGET, POSE
-6. Zorluk sadece: EASY, MEDIUM, HARD, CHALLENGE
-7. Süre 15-300 saniye arasında olmalı
-8. cover URL'si public https:// olmalı, local:// ve file:// KESİNLİKLE YASAK
-9. Kamera gerektiren oyunda startGate.requireBodyInFrame MUTLAKA true, countdownSec MUTLAKA 3
-10. testPlan.webPreview EN AZ 3 maddeli dizi olmalı
-11. testPlan.mobile EN AZ 3 maddeli dizi olmalı
-12. testPlan.pcCamera EN AZ 2 maddeli dizi olmalı
-13. scoring.baseCorrect 1-50 arasında, scoring.wrongPenalty -20 ile 0 arasında, scoring.badFormPenalty -20 ile 0 arasında
-14. Mobil kod, backend kod, JS, Lua, native kod ASLA yazma
-15. Token, secret, API key, password ASLA isteme/yazma
-16. YANITINDA SADECE GEÇERLİ JSON OLSUN. Markdown bloğu KULLANMA. Direkt JSON döndür.
-
-# SCORING SINIRLARI (BU DEĞERLERİ KULLAN)
-{
-  "baseCorrect": 10,
-  "comboBonus": 2,
-  "wrongPenalty": -5,
-  "badFormPenalty": -5,
-  "outOfFramePenalty": 0,
-  "maxCombo": 10
+function getSystemPrompt(): string {
+  return buildSystemPrompt();
 }
-
-# TÜM ALANLAR DOLDURULMUŞ ÖRNEK (FRUIT_SLASH):
-
-{
-  "schemaVersion": "1.0",
-  "packageType": "ALBAGO_GAME_PACKAGE",
-  "createdBy": "AI_GAME_BUILDER_AGENT",
-  "createdAt": "2026-05-13T10:00:00+03:00",
-  "language": "tr",
-  "runtimeTarget": { "minAppVersion": "0.2.0", "template": "FRUIT_SLASH" },
-  "game": {
-    "title": "Meyve Kesmece",
-    "slug": "meyve-kesmece",
-    "description": "Jumping jack yaparak meyveleri kes, squat ile bonus topla.",
-    "category": "FUN",
-    "template": "FRUIT_SLASH",
-    "orientation": "LANDSCAPE",
-    "difficulty": "EASY",
-    "durationSec": 60,
-    "cameraRequirement": "FULL_BODY"
-  },
-  "assets": {
-    "cover": "https://albago.tr/assets/covers/fruit-slash.png",
-    "background": "https://albago.tr/assets/backgrounds/game-bg.png",
-    "targets": [
-      { "key": "fruit", "label": "Meyve", "url": "https://albago.tr/assets/targets/fruit.png", "role": "PRIMARY_TARGET" },
-      { "key": "bonus", "label": "Bonus", "url": "https://albago.tr/assets/targets/bonus.png", "role": "BONUS_TARGET" }
-    ]
-  },
-  "startGate": {
-    "requireCameraPermission": true,
-    "requireBodyInFrame": true,
-    "stableBodyMs": 1200,
-    "countdownSec": 3,
-    "resetCountdownOnBodyLost": true
-  },
-  "rules": {
-    "spawn": { "targetEveryMs": 1400, "maxTargetsOnScreen": 3, "bonusEveryMs": 7000 },
-    "motionBindings": [
-      { "motion": "JUMPING_JACK", "action": "SLASH_TARGET", "targetKey": "fruit" },
-      { "motion": "SQUAT", "action": "HIT_BONUS", "targetKey": "bonus" },
-      { "motion": "BAD_FORM", "action": "PENALTY" }
-    ]
-  },
-  "scoring": {
-    "baseCorrect": 10,
-    "comboBonus": 2,
-    "wrongPenalty": -5,
-    "badFormPenalty": -5,
-    "outOfFramePenalty": 0,
-    "maxCombo": 10
-  },
-  "validation": {
-    "runtimeCompatible": true,
-    "templateSupported": true,
-    "requiredMotions": ["JUMPING_JACK", "SQUAT", "BAD_FORM"],
-    "supportedMotions": ["JUMPING_JACK", "SQUAT", "BAD_FORM"],
-    "unsupportedFeatures": [],
-    "missingAssets": [],
-    "warnings": []
-  },
-  "testPlan": {
-    "webPreview": [
-      "Paketi web panele import et ve schema validation'ın PASS olduğunu kontrol et.",
-      "Preview ekranında fruit ve bonus objelerinin göründüğünü kontrol et.",
-      "Mock hareketlerle skor ve combo sisteminin çalıştığını kontrol et.",
-      "Timer'ın doğru çalıştığını ve oyun sonunda skorun göründüğünü kontrol et."
-    ],
-    "pcCamera": [
-      "Bilgisayar kamerasını aç, tüm vücudu kadraja al.",
-      "Countdown'un 3-2-1 çalıştığını ve timer'ın başlamadığını doğrula.",
-      "JUMPING_JACK yaparak meyve hedefinin kesildiğini ve skorun +10 arttığını doğrula.",
-      "SQUAT yaparak bonus hedefinin tetiklendiğini doğrula.",
-      "Kadrajdan çıkınca uyarı çıktığını kontrol et."
-    ],
-    "mobile": [
-      "Test channel'a publish et.",
-      "Mobil uygulamada Eğlence kategorisinde oyun kartının göründüğünü kontrol et.",
-      "Cover görselinin doğru yüklendiğini kontrol et.",
-      "Oyuna gir, body gate ve countdown'ın çalıştığını doğrula.",
-      "Hareketlerin beklenen aksiyonları tetiklediğini doğrula.",
-      "Session submit'in başarılı olduğunu kontrol et."
-    ]
-  }
-}
-
-BU ÖRNEKTEKİ TÜM ALANLARI DOLDUR. testPlan, validation, scoring alanlarını BOŞ BIRAKMA.`;
 
 export interface GenerateResult {
   success: boolean;
@@ -311,7 +198,20 @@ function fillValidation(pkg: any) {
   pkg.validation.warnings = pkg.validation.warnings || [];
 }
 
+function fillTemplateRules(pkg: any) {
+  const template = pkg.game?.template;
+  if (!template) return;
+
+  const recipe = getRecipeByTemplate(template);
+  if (recipe) {
+    recipe.fillDefaults(pkg);
+  }
+}
+
 function fixPackage(pkg: any): void {
+  // Fill missing template-specific rules FIRST
+  fillTemplateRules(pkg);
+
   // Clamp scoring to valid ranges
   clampScoring(pkg);
 
@@ -351,7 +251,7 @@ async function tryGenerate(
     if (retriesLeft > 0) {
       // Ask AI to fix the JSON
       return tryGenerate(openai, [
-        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'system', content: getSystemPrompt() },
         {
           role: 'user',
           content: `Verdiğin yanıt geçerli JSON değil. Lütfen SADECE geçerli, eksiksiz bir JSON döndür. Önceki yanıtın:\n${text.slice(0, 500)}`,
@@ -375,7 +275,7 @@ async function tryGenerate(
     // Send exact errors back to AI for correction
     const fixPrompt = `Ürettiğin JSON paketi şu validasyon hatalarını aldı:\n${errors.map((e, i) => `${i + 1}. ${e}`).join('\n')}\n\nMevcut paket:\n${JSON.stringify(pkg, null, 2)}\n\nLütfen TÜM bu hataları düzelterek eksiksiz JSON'u tekrar üret. SADECE JSON döndür.`;
     return tryGenerate(openai, [
-      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'system', content: getSystemPrompt() },
       { role: 'user', content: fixPrompt },
     ], apiKey, retriesLeft - 1);
   }
@@ -404,7 +304,7 @@ export async function generateGamePackage(
 
   try {
     return await tryGenerate(openai, [
-      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'system', content: getSystemPrompt() },
       { role: 'user', content: userPrompt },
     ], apiKey, 2);
   } catch (error: any) {
@@ -425,7 +325,7 @@ export async function refineGamePackage(
 
   try {
     return await tryGenerate(openai, [
-      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'system', content: getSystemPrompt() },
       {
         role: 'user',
         content: `Mevcut oyun paketi:\n${currentJson}\n\nKullanıcı düzeltme isteği: ${feedback}\n\nLütfen paketi düzelt ve SADECE güncellenmiş JSON'u döndür.`,

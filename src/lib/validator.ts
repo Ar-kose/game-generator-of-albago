@@ -1,5 +1,7 @@
 import type { AlbaGoGamePackage, Checklist, Template } from './types';
 import { TEMPLATES, VALID_CATEGORIES, VALID_ORIENTATIONS, VALID_DIFFICULTIES, VALID_CAMERA_REQUIREMENTS, VALID_MOTIONS, SCORING_LIMITS } from './templates';
+import { getRecipeByTemplate } from '@/recipes/registry';
+import '@/recipes/init';
 
 export function validatePackage(pkg: any): { valid: boolean; checklist: Checklist; errors: string[] } {
   const checklist: Checklist = [];
@@ -116,6 +118,16 @@ export function validatePackage(pkg: any): { valid: boolean; checklist: Checklis
   const hasSecret = /token|secret|password|api_key|private_key|bearer/i.test(jsonStr);
   check('no_secret', 'secret/token yok', !hasSecret,
     'Pakette secret, token, API key veya password bulunamaz');
+
+  // 19. Template-specific rules validation (delegated to recipes)
+    const tpl = pkg.game?.template;
+    const recipe = tpl ? getRecipeByTemplate(tpl) : undefined;
+    if (recipe) {
+      const recipeItems = recipe.validate(pkg);
+      for (const item of recipeItems) {
+        checklist.push(item);
+      }
+    }
 
   // Additional validations
   if (pkg.game?.title) {

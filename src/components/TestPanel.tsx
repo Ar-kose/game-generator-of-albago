@@ -5,6 +5,8 @@ import { useCamera } from '@/hooks/useCamera';
 import { useMotionDetection } from '@/hooks/useMotionDetection';
 import MotionOverlay from './MotionOverlay';
 import ScoreDisplay from './ScoreDisplay';
+import { getRecipeByTemplate } from '@/recipes/registry';
+import '@/recipes/init';
 import type { AlbaGoGamePackage } from '@/lib/types';
 import type { SimState } from '@/lib/game-simulator';
 import type { MotionResult } from '@/lib/motion-classifier';
@@ -135,19 +137,14 @@ export default function TestPanel({ pkg, testActive, simState, onStartTest, onSt
           />
         )}
 
-        {/* SCENE_PLAY command prompt — full screen center */}
-        {testActive && isLoaded && simState.phase === 'PLAYING' && pkg?.game.template === 'SCENE_PLAY' && pkg?.rules.commands && (() => {
-          const cmds = pkg.rules.commands;
-          const cmd = cmds[simState.currentCommandIndex % cmds.length];
-          return cmd ? (
-            <div className="absolute inset-0 z-25 flex items-center justify-center pointer-events-none">
-              <div className="bg-yellow-400 text-black px-10 py-5 rounded-2xl text-center shadow-2xl animate-pulse">
-                <p className="text-5xl font-extrabold tracking-widest uppercase">{cmd.prompt}</p>
-              </div>
-            </div>
-          ) : null;
+        {/* Recipe-specific overlay */}
+        {testActive && isLoaded && (() => {
+          const recipe = pkg ? getRecipeByTemplate(pkg.game.template) : null;
+          const Overlay = recipe?.OverlayComponent;
+          if (!Overlay) return null;
+          return <Overlay {...recipe!.getOverlayProps(simState, pkg)} />;
         })()}
-
+        
         {/* Waiting for MediaPipe overlay */}
         {testActive && !isLoaded && !loadError && (
           <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-20 bg-black/60 text-white text-sm px-4 py-2 rounded-full">

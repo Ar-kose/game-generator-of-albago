@@ -21,7 +21,8 @@ export function repProgramToMobileDto(pkg: any): GameDefinitionDto {
       pointsPerRep: pkg.scoring?.baseCorrect || 10,
     }));
 
-  const uniqueMotions = [...new Set(steps.map((s: any) => s.motion).filter((m: string) => m && m !== 'STAND'))];
+  const allMotions = steps.map((s: any) => s.motion).filter((m: string) => m && m !== 'STAND');
+  const uniqueMotions = Array.from(new Set(allMotions));
 
   const level: GameLevelDto = {
     levelId: `${slug}-l1`,
