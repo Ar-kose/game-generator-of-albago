@@ -2,3 +2,4 @@ import './fruit-slash';
 import './runner-dodge';
 import './command-reaction';
 import './rep-program';
+import './quiz';
