@@ -14,12 +14,9 @@ export function getRecipe(kind: RecipeKind): RecipePlugin | undefined {
 }
 
 export function getRecipeByTemplate(template: string): RecipePlugin | undefined {
-  for (const recipe of registry.values()) {
-    if (recipe.templates.includes(template)) return recipe;
-  }
-  return undefined;
+  return Array.from(registry.values()).find(r => r.templates.includes(template));
 }
 
 export function getAllRecipes(): RecipePlugin[] {
-  return [...registry.values()];
+  return Array.from(registry.values());
 }
